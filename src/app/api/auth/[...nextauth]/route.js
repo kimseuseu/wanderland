@@ -92,6 +92,9 @@ export const authOptions = {
     DiscordProvider({
       clientId: process.env.DISCORD_CLIENT_ID,
       clientSecret: process.env.DISCORD_CLIENT_SECRET,
+      // Discord가 OAuth 콜백에 iss 파라미터(RFC 9207)를 보내기 시작해,
+      // issuer가 없으면 openid-client가 "issuer must be configured" 에러로 로그인을 거부함
+      issuer: 'https://discord.com',
       authorization: {
         params: {
           scope: 'identify guilds',
