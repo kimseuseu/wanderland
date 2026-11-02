@@ -1,5 +1,6 @@
 import './globals.css';
 import AuthProvider from '@/components/AuthProvider';
+import { Analytics } from '@vercel/analytics/next';
 
 /* 서치콘솔 소유확인 토큰. 콘솔에서 'HTML 태그' 방식을 고르면 나오는
    content="..." 안의 값만 넣습니다. 비어 있으면 메타태그를 출력하지 않습니다.
@@ -40,6 +41,7 @@ export default function RootLayout({ children }) {
       </head>
       <body>
         <AuthProvider>{children}</AuthProvider>
+        <Analytics />
       </body>
     </html>
   );
