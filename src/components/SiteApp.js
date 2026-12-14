@@ -10,10 +10,9 @@ import BlacklistPage from '@/components/BlacklistPage';
 import PartyPage from '@/components/PartyPage';
 import GuidePage from '@/components/GuidePage';
 import NewsPage from '@/components/NewsPage';
-import AboutPage from '@/components/AboutPage';
 import AuthGate from '@/components/AuthGate';
 
-const VALID_PAGES = ['home', 'news', 'about', 'builds', 'members', 'blacklist', 'parties', 'guides'];
+const VALID_PAGES = ['home', 'news', 'builds', 'members', 'blacklist', 'parties', 'guides'];
 const BUILD_PATH = /^\/builds\/\d+/;
 
 function getPageFromUrl() {
@@ -67,7 +66,7 @@ export default function SiteApp({ initialPage = 'home' }) {
       </div>
 
       {/* Content */}
-      <main style={{ maxWidth: 1200, margin: '0 auto', padding: '26px 24px 56px' }}>
+      <main className="wl-main">
         <PageTransition pageKey={page} instant={!synced}>
           {page === 'home' && <HomePage onNavigate={navigate} />}
         {page === 'news' && <NewsPage />}
@@ -76,12 +75,11 @@ export default function SiteApp({ initialPage = 'home' }) {
         {page === 'parties' && <AuthGate><PartyPage /></AuthGate>}
         {page === 'guides' && <AuthGate><GuidePage /></AuthGate>}
         {page === 'blacklist' && <AuthGate><BlacklistPage /></AuthGate>}
-        {page === 'about' && <AboutPage onNavigate={navigate} />}
         </PageTransition>
       </main>
 
       {/* Footer */}
-      <footer style={{ borderTop: '1px solid var(--border)', padding: '16px 24px', textAlign: 'center' }}>
+      <footer className="wl-footer" style={{ borderTop: '1px solid var(--border)', padding: '16px 24px', textAlign: 'center' }}>
         <p style={{ fontSize: 11, color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', letterSpacing: '0.04em' }}>
           WANDERLAND · 프로젝트 낙원 · Once Human · 제작: 춘영 · {new Date().getFullYear()}
         </p>

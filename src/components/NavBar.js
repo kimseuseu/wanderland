@@ -11,7 +11,6 @@ import { useOnlinePresence } from '@/hooks/useOnlinePresence';
 const NAV_ITEMS = [
   { key: 'home', icon: <Icons.Home />, label: '홈' },
   { key: 'news', icon: <Icons.News />, label: '뉴스' },
-  { key: 'about', icon: <Icons.Info />, label: '소개' },
   { key: 'builds', icon: <Icons.Build />, label: '빌드' },
   { key: 'map', icon: <Icons.Map />, label: '지도', href: '/map' },
   { key: 'parties', icon: <Icons.Sword />, label: '파티', locked: true },
