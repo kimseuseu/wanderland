@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { Icons } from './Icons';
+import { suffixIcon } from '@/data/modIcons';
 
 /* ── 부위 이름 헬퍼 (하의① → 하의 / ①) ── */
 const NUM_RE = /[①②③④⑤⑥⑦⑧⑨⑩]$/;
@@ -61,6 +62,7 @@ function useEquipChecks(buildId) {
 
 function ModRow({ mod, done, onToggle }) {
   const typeKey = TYPE_KEY[mod.type] || 'classic';
+  const icon = suffixIcon(mod.keyword);
   return (
     <li className={`lo-mod lo-mod--${typeKey}${done ? ' is-done' : ''}`}>
       <button
@@ -71,8 +73,9 @@ function ModRow({ mod, done, onToggle }) {
         onClick={onToggle}
       >
         <span className="lo-dia-face" aria-hidden="true" />
+        {icon && <img className="lo-dia-icon" src={icon} alt="" width="30" height="30" loading="lazy" decoding="async" />}
         <span className="lo-dia-mark" aria-hidden="true">
-          {done ? <Icons.Check /> : mod.type === '섬광' ? '✦' : null}
+          {done ? <Icons.Check /> : !icon && mod.type === '섬광' ? '✦' : null}
         </span>
       </button>
       <div className="lo-mod-name">
@@ -274,7 +277,15 @@ export default function BuildDetail({ build, onBack, canEdit, onEdit, onDelete, 
             <div className="lo-affix-row">
               <span className="lo-affix-label">접미사 구성</span>
               <div className="lo-chips">
-                {affixes.map((m, i) => <span key={i} className="lo-chip lo-chip--teal">{m}</span>)}
+                {affixes.map((m, i) => {
+                  const icon = suffixIcon(m);
+                  return (
+                    <span key={i} className="lo-chip lo-chip--accent">
+                      {icon && <img className="lo-chip-icon" src={icon} alt="" width="14" height="14" loading="lazy" decoding="async" />}
+                      {m}
+                    </span>
+                  );
+                })}
               </div>
             </div>
           )}

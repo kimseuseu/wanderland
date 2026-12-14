@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { motion } from 'motion/react';
 import { useSession, signIn, signOut } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { Icons } from '@/components/Icons';
@@ -62,16 +63,24 @@ export default function NavBar({ activePage, onNavigate }) {
               onClick={() => handleNav(n)}
               style={{
                 display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4,
-                padding: '6px 10px', borderRadius: 8, fontSize: 12,
+                padding: '6px 10px', borderRadius: 2, fontSize: 12,
                 fontWeight: 600, border: 'none', cursor: 'pointer',
-                transition: 'all 0.2s', fontFamily: 'var(--font-body)',
-                background: activePage === n.key ? 'var(--accent-dim)' : 'transparent',
+                transition: 'color 0.15s ease', fontFamily: 'var(--font-body)',
+                background: 'transparent', isolation: 'isolate',
                 color: activePage === n.key ? '#fff' : 'var(--text-muted)',
                 whiteSpace: 'nowrap', position: 'relative',
               }}
               onMouseEnter={(e) => { if (activePage !== n.key) e.currentTarget.style.color = 'var(--text-secondary)'; }}
               onMouseLeave={(e) => { if (activePage !== n.key) e.currentTarget.style.color = 'var(--text-muted)'; }}
             >
+              {activePage === n.key && (
+                <motion.span
+                  layoutId="nav-pill"
+                  aria-hidden="true"
+                  style={{ position: 'absolute', inset: 0, zIndex: -1, borderRadius: 2, background: 'var(--accent-dim)' }}
+                  transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                />
+              )}
               {n.icon}
               <span className="nav-label">{n.label}</span>
             </button>
@@ -91,7 +100,7 @@ export default function NavBar({ activePage, onNavigate }) {
                 onClick={() => setShowUserMenu(!showUserMenu)}
                 style={{
                   display: 'flex', alignItems: 'center', gap: 6,
-                  padding: '4px 8px', borderRadius: 8,
+                  padding: '4px 8px', borderRadius: 2,
                   background: 'transparent', border: 'none', cursor: 'pointer',
                   color: 'var(--text-secondary)', transition: 'all 0.2s',
                 }}
@@ -124,7 +133,7 @@ export default function NavBar({ activePage, onNavigate }) {
                   <div style={{
                     position: 'absolute', top: '100%', right: 0, marginTop: 6,
                     background: 'var(--bg-card)', border: '1px solid var(--border)',
-                    borderRadius: 10, padding: 6, minWidth: 160,
+                    borderRadius: 2, padding: 6, minWidth: 160,
                     boxShadow: '0 8px 32px rgba(0,0,0,0.4)', zIndex: 'var(--z-mobile-drawer)',
                   }}>
                     <div style={{
@@ -143,7 +152,7 @@ export default function NavBar({ activePage, onNavigate }) {
                       onClick={() => { setShowUserMenu(false); signOut(); }}
                       style={{
                         display: 'flex', alignItems: 'center', gap: 8, width: '100%',
-                        padding: '8px 12px', borderRadius: 6,
+                        padding: '8px 12px', borderRadius: 2,
                         background: 'transparent', border: 'none', cursor: 'pointer',
                         color: 'var(--text-muted)', fontSize: 13,
                         fontFamily: 'var(--font-body)', transition: 'all 0.15s',
@@ -163,7 +172,7 @@ export default function NavBar({ activePage, onNavigate }) {
               onClick={() => signIn('discord')}
               style={{
                 display: 'flex', alignItems: 'center', gap: 5,
-                padding: '5px 12px', borderRadius: 8,
+                padding: '5px 12px', borderRadius: 2,
                 background: '#5865F2', color: '#fff',
                 border: 'none', cursor: 'pointer',
                 fontSize: 12, fontWeight: 600, fontFamily: 'var(--font-body)',

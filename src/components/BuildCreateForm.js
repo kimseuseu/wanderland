@@ -4,6 +4,7 @@ import { useState, useRef } from 'react';
 import { useSession } from 'next-auth/react';
 import { Icons } from './Icons';
 import { upload } from '@vercel/blob/client';
+import { suffixIcon } from '@/data/modIcons';
 
 const categories = ['총기', '원소', '하이브리드'];
 const weaponTypes = ['권총', '산탄총', '기관단총', '돌격소총', '저격소총', '경기관총', '석궁'];
@@ -446,11 +447,13 @@ export default function BuildCreateForm({ onBack, onCreated, initialData, editId
                   {indices.map((idx, n) => {
                     const mod = form.suffixes[idx];
                     const which = count > 1 ? ` ${n + 1}` : '';
+                    const icon = suffixIcon(mod.keyword);
                     return (
                       <div key={idx} className={`lo-fmod lo-mod--${TYPE_KEY[mod.type] || 'classic'}`}>
                         <span className="lo-dia lo-dia--static" aria-hidden="true">
                           <span className="lo-dia-face" />
-                          <span className="lo-dia-mark">{mod.type === '섬광' ? '✦' : null}</span>
+                          {icon && <img className="lo-dia-icon" src={icon} alt="" width="30" height="30" />}
+                          <span className="lo-dia-mark">{!icon && mod.type === '섬광' ? '✦' : null}</span>
                         </span>
                         <input
                           className="lo-input lo-fmod-name"

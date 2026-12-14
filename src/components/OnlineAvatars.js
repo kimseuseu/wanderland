@@ -96,7 +96,7 @@ export default function OnlineAvatars({ users = [] }) {
           style={{
             position: 'absolute', top: '100%', right: 0, marginTop: 8,
             background: 'var(--bg-card)', border: '1px solid var(--border)',
-            borderRadius: 10, padding: 8,
+            borderRadius: 2, padding: 8,
             boxShadow: '0 8px 32px rgba(0,0,0,0.5)', zIndex: 'var(--z-avatar-popup)',
             minWidth: 160, maxWidth: 220,
           }}
@@ -116,7 +116,7 @@ export default function OnlineAvatars({ users = [] }) {
                 key={user.discord_id}
                 style={{
                   display: 'flex', alignItems: 'center', gap: 8,
-                  padding: '4px 6px', borderRadius: 6,
+                  padding: '4px 6px', borderRadius: 2,
                 }}
               >
                 <div style={{

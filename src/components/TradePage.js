@@ -299,7 +299,7 @@ export default function TradePage() {
                 value={form.scenario}
                 onChange={(e) => setForm({ ...form, scenario: e.target.value })}
                 style={{
-                  width: '100%', padding: '8px 12px', borderRadius: 8,
+                  width: '100%', padding: '8px 12px', borderRadius: 2,
                   background: 'var(--bg-tertiary)', border: '1px solid var(--border)',
                   color: 'var(--text-primary)', fontSize: 13, fontFamily: 'var(--font-body)',
                 }}
@@ -319,7 +319,7 @@ export default function TradePage() {
               style={{ fontSize: 12, color: 'var(--text-muted)' }} />
             {imagePreview && (
               <div style={{ marginTop: 8 }}>
-                <img src={imagePreview} alt="" style={{ maxWidth: 200, borderRadius: 8, border: '1px solid var(--border)' }} />
+                <img src={imagePreview} alt="" style={{ maxWidth: 200, borderRadius: 2, border: '1px solid var(--border)' }} />
               </div>
             )}
           </div>
@@ -341,14 +341,12 @@ export default function TradePage() {
   return (
     <div className="trade-page">
       {/* Hero */}
-      <div className="trade-hero">
-        <div className="hero-glow" style={{ '--accent': '#44ff88' }} />
-        <div className="trade-hero-content">
-          <Icons.Trade />
-          <h1>거래소</h1>
-          <p>아이템 판매 · 구매 · 나눔</p>
+      <header className="pg-head">
+        <div>
+          <h1 className="pg-title">거래소</h1>
+          <p className="pg-sub">아이템을 팔거나 사거나 나눕니다.</p>
         </div>
-      </div>
+      </header>
 
       {/* Toolbar */}
       <div className="trade-toolbar">
@@ -372,7 +370,7 @@ export default function TradePage() {
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value)}
             style={{
-              padding: '6px 10px', borderRadius: 8, fontSize: 12,
+              padding: '6px 10px', borderRadius: 2, fontSize: 12,
               background: 'var(--bg-tertiary)', border: '1px solid var(--border)',
               color: 'var(--text-secondary)', fontFamily: 'var(--font-body)', cursor: 'pointer',
             }}

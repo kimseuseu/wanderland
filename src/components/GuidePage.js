@@ -350,7 +350,7 @@ export default function GuidePage() {
               style={{ fontSize: 12, color: 'var(--text-muted)' }} />
             {coverPreview && (
               <div style={{ marginTop: 8 }}>
-                <img src={coverPreview} alt="" style={{ maxWidth: 300, borderRadius: 8, border: '1px solid var(--border)' }} />
+                <img src={coverPreview} alt="" style={{ maxWidth: 300, borderRadius: 2, border: '1px solid var(--border)' }} />
               </div>
             )}
           </div>
@@ -372,14 +372,12 @@ export default function GuidePage() {
   return (
     <div className="guide-page">
       {/* Hero */}
-      <div className="guide-hero">
-        <div className="hero-glow" style={{ '--accent': '#66bbff' }} />
-        <div className="guide-hero-content">
-          <BookIcon size={28} />
-          <h1>공략 · 가이드</h1>
-          <p>원스휴먼 공략과 팁을 공유하세요</p>
+      <header className="pg-head">
+        <div>
+          <h1 className="pg-title">공략과 가이드</h1>
+          <p className="pg-sub">원스휴먼 공략과 팁을 공유합니다.</p>
         </div>
-      </div>
+      </header>
 
       {/* Toolbar */}
       <div className="guide-toolbar">

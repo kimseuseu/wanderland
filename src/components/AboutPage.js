@@ -1,263 +1,135 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
+import { useRouter } from 'next/navigation';
+import { motion, useScroll, useTransform, useReducedMotion } from 'motion/react';
+import { Reveal, EASE_OUT } from './Motion';
 
-export default function AboutPage() {
-  const containerRef = useRef(null);
+const FACTS = [
+  ['시작', '2025년 1월'],
+  ['출발', '낙원 하이브'],
+  ['지금', '프로젝트 낙원'],
+  ['파트너', '나비클랜'],
+];
 
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add('about-reveal--visible');
-          }
-        });
-      },
-      { threshold: 0.15 }
-    );
+const FEATURES = [
+  { name: '빌드', desc: '장비와 모듈 세팅을 올리고 검색합니다.', page: 'builds' },
+  { name: '지도', desc: '주요 좌표를 지도에 기록합니다.', href: '/map' },
+  { name: '멤버', desc: '여러 디스코드 서버의 멤버를 한곳에서 봅니다.', page: 'members' },
+  { name: '블랙리스트', desc: '주의가 필요한 유저 정보를 공유합니다.', page: 'blacklist' },
+  { name: '디스코드 봇', desc: '서버 안에서 바로 데이터를 검색합니다.' },
+];
 
-    const els = containerRef.current?.querySelectorAll('.about-reveal');
-    els?.forEach((el) => observer.observe(el));
-    return () => els?.forEach((el) => observer.unobserve(el));
-  }, []);
+const RULES = [
+  ['자유 행동', '플레이 방식은 자유입니다. 솔로든 파티든 상관없습니다.'],
+  ['정보 공유', '아는 정보는 공유합니다. 빌드, 공략, 좌표 등.'],
+  ['기본 매너', '서로 불쾌하지 않게 해주세요. 그것이 전부입니다.'],
+];
+
+export default function AboutPage({ onNavigate }) {
+  const router = useRouter();
+  const reduce = useReducedMotion();
+  const heroRef = useRef(null);
+
+  /* 이름을 이루는 두 낱말이 스크롤에 따라 서로 반대쪽으로 흘러간다 */
+  const { scrollYProgress } = useScroll({ target: heroRef, offset: ['start start', 'end start'] });
+  const wanderX = useTransform(scrollYProgress, [0, 1], ['0%', '-14%']);
+  const landX = useTransform(scrollYProgress, [0, 1], ['0%', '14%']);
+  const copyY = useTransform(scrollYProgress, [0, 1], [0, 60]);
+
+  const word = (delay) => ({
+    initial: reduce ? false : { y: '105%' },
+    animate: { y: '0%' },
+    transition: { duration: 0.7, delay, ease: EASE_OUT },
+  });
+
+  const open = (f) => (f.href ? router.push(f.href) : onNavigate?.(f.page));
 
   return (
-    <div ref={containerRef} className="about-page">
-
-      {/* ═══ HERO ═══ */}
-      <div className="about-block about-block--hero">
-        <div className="about-bg about-bg--hero">
-          <div style={{ textAlign: 'center', position: 'relative', zIndex: 4, padding: '0 20px' }}>
-            <div className="about-label about-flicker">
-              FIELD REPORT // WANDERLAND.CO.KR
-            </div>
-            <h1 className="about-hero-title">
-              WANDER<span>LAND</span>
-            </h1>
-            <div className="about-hero-sub">
-              Once Human 커뮤니티 플랫폼
-            </div>
-            <div className="about-stamp">
-              OPERATIONAL // EST. 2025.01
-            </div>
-          </div>
-          <div className="about-scroll-indicator">
-            <span>SCROLL</span>
-          </div>
-        </div>
-      </div>
-
-      {/* ═══ SECTION 01: CALLSIGN ═══ */}
-      <div className="about-block">
-        <div className="about-bg">
-          <div className="about-watermark">WANDER / LAND</div>
-          <div className="about-bg-glow about-bg-glow--amber" />
-        </div>
-        <div className="about-content" style={{ paddingTop: 60, paddingBottom: 80 }}>
-          <div className="about-reveal">
-            <div className="about-label">// SECTION 01 — CALLSIGN</div>
-            <h2 className="about-heading">
-              원더랜드가 아닙니다.
-            </h2>
-          </div>
-
-          <div className="about-reveal" style={{ transitionDelay: '0.1s' }}>
-            <div className="about-terminal">
-              <div className="about-terminal-line">CALLSIGN: WANDERLAND</div>
-              <div className="about-terminal-line">ORIGIN: WANDER (방랑하다) + LAND (땅)</div>
-              <div className="about-terminal-line">NOTE: NOT &quot;Wonderland&quot;</div>
-            </div>
-          </div>
-
-          <div className="about-reveal" style={{ transitionDelay: '0.2s', marginTop: 40 }}>
-            <p className="about-body">
-              떠돌던 사람들이 모여서 자리 잡은 곳입니다.<br />
-              그렇게 시작됐습니다.
+    <div className="about">
+      {/* ═══ 이름 ═══ */}
+      <header className="about-hero" ref={heroRef}>
+        <h1 className="about-word" aria-label="Wanderland">
+          <motion.span className="about-word-row" aria-hidden="true" style={reduce ? undefined : { x: wanderX }}>
+            <span className="about-word-clip"><motion.span {...word(0)}>WANDER</motion.span></span>
+          </motion.span>
+          <motion.span className="about-word-row about-word-row--land" aria-hidden="true" style={reduce ? undefined : { x: landX }}>
+            <span className="about-word-clip"><motion.span {...word(0.1)}>LAND</motion.span></span>
+          </motion.span>
+        </h1>
+        <motion.div className="about-hero-copy" style={reduce ? undefined : { y: copyY }}>
+          <motion.div
+            initial={reduce ? false : { opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.35, ease: EASE_OUT }}
+          >
+            <p className="about-lede">원더랜드가 아닙니다.</p>
+            <p className="about-hero-sub">
+              방랑하다(Wander)와 땅(Land)을 붙인 이름입니다. 떠돌던 사람들이 모여서 자리 잡은 곳입니다.
             </p>
-          </div>
+          </motion.div>
+        </motion.div>
+      </header>
 
-          <div className="about-reveal" style={{ transitionDelay: '0.3s' }}>
-            <div className="about-data-row">
-              <div className="about-data-item">
-                <div className="about-data-key">STATUS</div>
-                <div className="about-data-val" style={{ color: '#5aaa6e' }}>ACTIVE</div>
-              </div>
-              <div className="about-data-item">
-                <div className="about-data-key">FREQ</div>
-                <div className="about-data-val">WANDERLAND.CO.KR</div>
-              </div>
-              <div className="about-data-item">
-                <div className="about-data-key">TYPE</div>
-                <div className="about-data-val">COMMUNITY HUB</div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+      {/* ═══ 현황 ═══ */}
+      <section className="about-section" aria-labelledby="about-now">
+        <Reveal as="h2" id="about-now" className="about-statement">
+          Once Human 한국 커뮤니티 여러 개를 한 곳에서 관리하는 플랫폼입니다.
+        </Reveal>
+        <dl className="about-facts">
+          {FACTS.map(([k, v], i) => (
+            <Reveal key={k} delay={i * 0.06}>
+              <dt>{k}</dt>
+              <dd>{v}</dd>
+            </Reveal>
+          ))}
+        </dl>
+      </section>
 
-      {/* ═══ SECTION 02: SITREP ═══ */}
-      <div className="about-block">
-        <div className="about-bg">
-          <div className="about-bg-glow about-bg-glow--amber" />
-        </div>
-        <div className="about-content" style={{ paddingTop: 60, paddingBottom: 80 }}>
-          <div className="about-reveal">
-            <div className="about-label">// SECTION 02 — SITUATION REPORT</div>
-            <h2 className="about-heading about-heading--amber">
-              현황 보고
-            </h2>
-          </div>
+      {/* ═══ 기능 ═══ */}
+      <section className="about-section" aria-labelledby="about-features">
+        <Reveal as="h2" id="about-features" className="about-h2">여기서 하는 일</Reveal>
+        <ul className="about-features">
+          {FEATURES.map((f, i) => {
+            const inner = (
+              <>
+                <span className="about-feature-name">{f.name}</span>
+                <span className="about-feature-desc">{f.desc}</span>
+              </>
+            );
+            return (
+              <Reveal as="li" key={f.name} delay={i * 0.05} y={18}>
+                {f.page || f.href
+                  ? <button type="button" className="about-feature" onClick={() => open(f)}>{inner}</button>
+                  : <div className="about-feature about-feature--static">{inner}</div>}
+              </Reveal>
+            );
+          })}
+        </ul>
+      </section>
 
-          <div className="about-reveal" style={{ transitionDelay: '0.1s', marginTop: 24 }}>
-            <p className="about-body">
-              Once Human 한국 커뮤니티 여러 개를<br />
-              한 곳에서 관리하는 플랫폼.
-            </p>
-          </div>
+      {/* ═══ 파트너 ═══ */}
+      <section className="about-section" aria-labelledby="about-partner">
+        <Reveal className="about-partner">
+          <h2 id="about-partner" className="about-h2">나비클랜</h2>
+          <p className="about-body">
+            프로젝트 낙원과 함께 운영 중인 파트너 클랜입니다. 블랙리스트와 빌드 데이터를 공유하고 있습니다.
+          </p>
+        </Reveal>
+      </section>
 
-          <div className="about-reveal" style={{ transitionDelay: '0.2s' }}>
-            <div className="about-data-row">
-              <div className="about-data-item">
-                <div className="about-data-key">ESTABLISHED</div>
-                <div className="about-data-val">2025.01</div>
-              </div>
-              <div className="about-data-item">
-                <div className="about-data-key">ORIGIN</div>
-                <div className="about-data-val">낙원 하이브</div>
-              </div>
-              <div className="about-data-item">
-                <div className="about-data-key">CURRENT</div>
-                <div className="about-data-val">프로젝트 낙원</div>
-              </div>
-              <div className="about-data-item">
-                <div className="about-data-key">PARTNER</div>
-                <div className="about-data-val">나비클랜</div>
-              </div>
-            </div>
-          </div>
-
-          <div className="about-reveal" style={{ transitionDelay: '0.3s' }}>
-            <div className="about-terminal">
-              <div className="about-terminal-line">빌드 DB — 장비 세팅 공유 및 검색</div>
-              <div className="about-terminal-line">인터랙티브 맵 — 주요 좌표 기록</div>
-              <div className="about-terminal-line">멤버 관리 — 다중 서버 통합</div>
-              <div className="about-terminal-line">블랙리스트 — 주의 유저 공유</div>
-              <div className="about-terminal-line">디스코드 봇 — 서버 내 데이터 검색</div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* ═══ SECTION 03: PARTNER ═══ */}
-      <div className="about-block">
-        <div className="about-bg">
-          <div className="about-bg-glow about-bg-glow--blue" />
-        </div>
-        <div className="about-content" style={{ paddingTop: 60, paddingBottom: 80 }}>
-          <div className="about-reveal">
-            <div className="about-label">// SECTION 03 — PARTNER</div>
-            <h2 className="about-heading about-heading--blue">
-              나비클랜
-            </h2>
-          </div>
-
-          <div className="about-reveal" style={{ transitionDelay: '0.1s', marginTop: 24 }}>
-            <p className="about-body">
-              프로젝트 낙원과 함께 운영 중인 파트너 클랜.<br />
-              블랙리스트·빌드 데이터를 공유하고 있습니다.
-            </p>
-          </div>
-
-          <div className="about-reveal" style={{ transitionDelay: '0.2s' }}>
-            <div className="about-data-row">
-              <div className="about-data-item">
-                <div className="about-data-key">CLAN</div>
-                <div className="about-data-val">나비클랜</div>
-              </div>
-              <div className="about-data-item">
-                <div className="about-data-key">STATUS</div>
-                <div className="about-data-val" style={{ color: '#5aaa6e' }}>ACTIVE</div>
-              </div>
-              <div className="about-data-item">
-                <div className="about-data-key">RELATION</div>
-                <div className="about-data-val">PARTNER</div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* ═══ SECTION 04: PROTOCOL ═══ */}
-      <div className="about-block">
-        <div className="about-bg">
-          <div className="about-bg-glow about-bg-glow--green" />
-        </div>
-        <div className="about-content" style={{ paddingTop: 60, paddingBottom: 80 }}>
-          <div className="about-reveal">
-            <div className="about-label">// SECTION 04 — OPERATING PROTOCOL</div>
-            <h2 className="about-heading about-heading--green">
-              운영 규약
-            </h2>
-          </div>
-
-          <div className="about-reveal" style={{ transitionDelay: '0.15s', marginTop: 32 }}>
-            <div className="about-protocol">
-              <div className="about-protocol-header">
-                <span className="about-protocol-num">PROTOCOL-01</span>
-                <span className="about-protocol-title">자유 행동</span>
-              </div>
-              <p className="about-protocol-desc">
-                플레이 방식은 자유입니다. 솔로든 파티든 상관없습니다.
-              </p>
-            </div>
-          </div>
-
-          <div className="about-reveal" style={{ transitionDelay: '0.3s' }}>
-            <div className="about-protocol">
-              <div className="about-protocol-header">
-                <span className="about-protocol-num">PROTOCOL-02</span>
-                <span className="about-protocol-title">정보 공유</span>
-              </div>
-              <p className="about-protocol-desc">
-                아는 정보는 공유합니다. 빌드, 공략, 좌표 등.
-              </p>
-            </div>
-          </div>
-
-          <div className="about-reveal" style={{ transitionDelay: '0.45s' }}>
-            <div className="about-protocol">
-              <div className="about-protocol-header">
-                <span className="about-protocol-num">PROTOCOL-03</span>
-                <span className="about-protocol-title">기본 매너</span>
-              </div>
-              <p className="about-protocol-desc">
-                서로 불쾌하지 않게 해주세요. 그것이 전부입니다.
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* ═══ SIGN-OFF ═══ */}
-      <div className="about-block about-block--signoff">
-        <div className="about-content" style={{ textAlign: 'center' }}>
-          <div className="about-reveal">
-            <div className="about-divider" style={{ marginBottom: 40 }} />
-            <div className="about-label">// END OF REPORT</div>
-            <p style={{
-              fontSize: 16,
-              color: 'var(--text-muted)',
-              fontFamily: 'var(--font-mono)',
-              lineHeight: 2,
-              marginTop: 16,
-            }}>
-              wanderland.co.kr
-            </p>
-            <span className="about-blink" />
-          </div>
-        </div>
-      </div>
+      {/* ═══ 규약 ═══ */}
+      <section className="about-section about-rules" aria-labelledby="about-rules">
+        <Reveal as="h2" id="about-rules" className="about-h2 about-rules-title">운영 규약</Reveal>
+        <ul className="about-rules-list">
+          {RULES.map(([title, desc], i) => (
+            <Reveal as="li" key={title} delay={i * 0.07}>
+              <h3>{title}</h3>
+              <p>{desc}</p>
+            </Reveal>
+          ))}
+        </ul>
+      </section>
     </div>
   );
 }

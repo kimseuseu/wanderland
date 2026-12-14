@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { PageTransition } from '@/components/Motion';
 import NavBar from '@/components/NavBar';
 import HomePage from '@/components/HomePage';
 import BuildsPage from '@/components/BuildsPage';
@@ -22,10 +23,12 @@ function getPageFromUrl() {
 
 export default function Page() {
   const [page, setPage] = useState('home');
+  const [synced, setSynced] = useState(false);
 
   // URL → state 초기화
   useEffect(() => {
     setPage(getPageFromUrl());
+    setSynced(true);
   }, []);
 
   // pushState로 URL 업데이트하며 페이지 전환
@@ -60,14 +63,16 @@ export default function Page() {
 
       {/* Content */}
       <main style={{ maxWidth: 1200, margin: '0 auto', padding: '26px 24px 56px' }}>
-        {page === 'home' && <HomePage onNavigate={navigate} />}
+        <PageTransition pageKey={page} instant={!synced}>
+          {page === 'home' && <HomePage onNavigate={navigate} />}
         {page === 'news' && <NewsPage />}
         {page === 'builds' && <BuildsPage />}
         {page === 'members' && <MembersPage />}
         {page === 'trades' && <AuthGate><TradePage /></AuthGate>}
         {page === 'guides' && <AuthGate><GuidePage /></AuthGate>}
         {page === 'blacklist' && <AuthGate><BlacklistPage /></AuthGate>}
-        {page === 'about' && <AboutPage />}
+        {page === 'about' && <AboutPage onNavigate={navigate} />}
+        </PageTransition>
       </main>
 
       {/* Footer */}

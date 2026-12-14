@@ -23,7 +23,7 @@ export function Modal({ open, onClose, title, children }) {
         onClick={(e) => e.stopPropagation()}
         style={{
           background: 'var(--bg-secondary)', border: '1px solid var(--border)',
-          borderRadius: 16, width: '94%', maxWidth: 860,
+          borderRadius: 2, width: '94%', maxWidth: 860,
           height: 'calc(100vh - 88px)',
           padding: '28px 32px',
           display: 'flex', flexDirection: 'column',
@@ -63,7 +63,7 @@ export function Input({ label, ...props }) {
         style={{
           width: '100%', padding: '9px 12px',
           background: 'var(--bg-tertiary)', border: '1px solid var(--border)',
-          borderRadius: 8, color: 'var(--text-primary)',
+          borderRadius: 2, color: 'var(--text-primary)',
           fontSize: 14, fontFamily: 'var(--font-body)', outline: 'none',
           ...(props.style || {}),
         }}
@@ -88,7 +88,7 @@ export function TextArea({ label, ...props }) {
         style={{
           width: '100%', padding: '9px 12px',
           background: 'var(--bg-tertiary)', border: '1px solid var(--border)',
-          borderRadius: 8, color: 'var(--text-primary)',
+          borderRadius: 2, color: 'var(--text-primary)',
           fontSize: 14, fontFamily: 'var(--font-body)', outline: 'none',
           resize: 'vertical', minHeight: 68,
           ...(props.style || {}),
@@ -108,7 +108,7 @@ export function Button({ children, variant = 'primary', ...props }) {
     <button
       {...props}
       style={{
-        padding: '9px 18px', borderRadius: 8, fontSize: 13, fontWeight: 700,
+        padding: '9px 18px', borderRadius: 2, fontSize: 13, fontWeight: 700,
         fontFamily: 'var(--font-body)', cursor: 'pointer',
         display: 'inline-flex', alignItems: 'center', gap: 7,
         transition: 'all 0.2s',
@@ -127,7 +127,7 @@ export function Tag({ children, color }) {
   const c = color || 'var(--text-secondary)';
   return (
     <span style={{
-      display: 'inline-block', padding: '2px 9px', borderRadius: 20,
+      display: 'inline-block', padding: '2px 9px', borderRadius: 2,
       fontSize: 11, fontWeight: 600, color: c,
       background: `${c}12`, border: `1px solid ${c}20`,
     }}>
@@ -154,7 +154,7 @@ export function Chip({ children, accent }) {
   const c = accent || 'var(--text-secondary)';
   return (
     <span style={{
-      display: 'inline-block', padding: '4px 10px', borderRadius: 6,
+      display: 'inline-block', padding: '4px 10px', borderRadius: 2,
       fontSize: 12, fontWeight: 600,
       background: `${c}10`, color: c, border: `1px solid ${c}18`,
       marginRight: 5, marginBottom: 4,
