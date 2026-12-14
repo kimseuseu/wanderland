@@ -22,17 +22,10 @@ function getPageFromUrl() {
 
 export default function Page() {
   const [page, setPage] = useState('home');
-  const [buildId, setBuildId] = useState(null);
 
   // URL → state 초기화
   useEffect(() => {
-    const p = getPageFromUrl();
-    setPage(p);
-    const params = new URLSearchParams(window.location.search);
-    const bid = params.get('id');
-    if (p === 'builds' && bid) {
-      setBuildId(Number(bid));
-    }
+    setPage(getPageFromUrl());
   }, []);
 
   // pushState로 URL 업데이트하며 페이지 전환
@@ -41,14 +34,19 @@ export default function Page() {
     const url = newPage === 'home' ? '/' : `/?page=${newPage}`;
     window.history.pushState({ page: newPage }, '', url);
     window.scrollTo(0, 0);
+    // 같은 페이지 안에서 하위 화면(빌드 상세 등)을 보고 있을 때도 주소에 맞춰 돌아가게 한다
+    window.dispatchEvent(new Event('wl:navigate'));
   }, []);
 
   // 뒤로가기/앞으로가기 지원
   useEffect(() => {
     const handlePopState = (e) => {
       const p = e.state?.page || getPageFromUrl();
-      setPage(p);
-      window.scrollTo(0, 0);
+      // 페이지가 바뀔 때만 맨 위로 올린다. 같은 페이지 안의 이동(빌드 목록 ↔ 상세)은 각 화면이 위치를 정한다.
+      setPage((prev) => {
+        if (prev !== p) window.scrollTo(0, 0);
+        return p;
+      });
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
@@ -64,7 +62,7 @@ export default function Page() {
       <main style={{ maxWidth: 1200, margin: '0 auto', padding: '26px 24px 56px' }}>
         {page === 'home' && <HomePage onNavigate={navigate} />}
         {page === 'news' && <NewsPage />}
-        {page === 'builds' && <BuildsPage initialBuildId={buildId} />}
+        {page === 'builds' && <BuildsPage />}
         {page === 'members' && <MembersPage />}
         {page === 'trades' && <AuthGate><TradePage /></AuthGate>}
         {page === 'guides' && <AuthGate><GuidePage /></AuthGate>}
