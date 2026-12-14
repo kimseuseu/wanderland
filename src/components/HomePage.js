@@ -118,7 +118,7 @@ export default function HomePage({ onNavigate }) {
 
   const openBuild = (id) => {
     onNavigate('builds');
-    window.history.pushState({ page: 'builds', wlPushed: true }, '', `/?page=builds&id=${id}`);
+    window.history.pushState({ page: 'builds', wlPushed: true }, '', `/builds/${id}`);
     window.dispatchEvent(new Event('wl:navigate'));
   };
 

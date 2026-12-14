@@ -14,7 +14,7 @@ const NAV_ITEMS = [
   { key: 'about', icon: <Icons.Info />, label: '소개' },
   { key: 'builds', icon: <Icons.Build />, label: '빌드' },
   { key: 'map', icon: <Icons.Map />, label: '지도', href: '/map' },
-  { key: 'trades', icon: <Icons.Trade />, label: '거래소', locked: true },
+  { key: 'parties', icon: <Icons.Sword />, label: '파티', locked: true },
   { key: 'guides', icon: <Icons.Guide />, label: '가이드', locked: true },
   { key: 'members', icon: <Icons.Users />, label: '멤버' },
   { key: 'blacklist', icon: <Icons.Ban />, label: '블랙리스트', locked: true },

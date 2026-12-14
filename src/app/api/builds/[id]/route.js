@@ -3,19 +3,8 @@ import { builds } from '@/db/schema';
 import { requireMember, canModify } from '@/lib/auth';
 import { NextResponse } from 'next/server';
 import { eq } from 'drizzle-orm';
-
-function mapBuild(r) {
-  return {
-    id: r.id, name: r.name, author: r.author, discordId: r.discordId, image: r.image,
-    mainWeapon: r.mainWeapon, subWeapon: r.subWeapon, grade: r.grade,
-    tuning: r.tuning || [], modules: r.modules || [],
-    infections: r.infections || [], doping: r.doping || [],
-    armorSet: r.armorSet, armorOptions: r.armorOptions || [],
-    suffixes: r.suffixes || [], leather: r.leather || [],
-    notes: r.notes, category: r.category, weaponType: r.weaponType,
-    tags: r.tags || [], likes: r.likes || 0, date: r.date,
-  };
-}
+import { mapBuild } from '@/lib/builds';
+import { cleanPatch } from '@/lib/patch';
 
 export async function GET(req, { params }) {
   try {
@@ -73,6 +62,8 @@ export async function PUT(req, { params }) {
         category: body.category,
         weaponType: body.weaponType,
         tags: body.tags || [],
+        // 값을 보내지 않으면 기존 기준 패치를 그대로 둔다
+        ...(body.patch !== undefined ? { patch: cleanPatch(body.patch) } : {}),
       })
       .where(eq(builds.id, parsedId))
       .returning();

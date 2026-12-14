@@ -1,63 +1,24 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Icons } from './Icons';
 import { suffixIcon } from '@/data/modIcons';
+import { groupMods, modId } from '@/lib/buildMods';
+import { patchState } from '@/lib/patch';
+import { useEquipChecks } from '@/hooks/useEquip';
 
-/* ── 부위 이름 헬퍼 (하의① → 하의 / ①) ── */
-const NUM_RE = /[①②③④⑤⑥⑦⑧⑨⑩]$/;
-const basePart = (p = '') => p.replace(NUM_RE, '').trim();
-const partNum = (p = '') => (p.match(NUM_RE) || [''])[0];
-
-/* 게임 모듈 탭의 부위 순서: 무기 → 헬멧 → 상의 → 하의 → 신발 → 장갑 → 마스크 */
-const MOD_SLOT_ORDER = ['무기', '헬멧', '상의', '하의', '신발', '장갑', '마스크'];
 const GRADE_KEY = { 전설: 'legend', 영웅: 'epic', 희귀: 'rare' };
 const TYPE_KEY = { 섬광: 'shiny', 신판: 'new', 클래식: 'classic' };
 
-const modId = (m) => `${m.part}|${m.suffix}|${m.keyword}`;
-
-/* 부위별 모듈을 게임 탭 순서대로 묶는다. 보조무기는 게임과 같이 무기 탭에 넣는다. */
-function groupMods(suffixes = []) {
-  const map = new Map();
-  suffixes.forEach((s, idx) => {
-    if (!s || !(s.suffix || s.keyword)) return;
-    const base = basePart(s.part) || '기타';
-    const slot = base === '보조무기' ? '무기' : base;
-    const role = slot === '무기' ? (base === '보조무기' ? '보조무기' : '주무기') : '';
-    if (!map.has(slot)) map.set(slot, []);
-    map.get(slot).push({ ...s, idx, role, num: partNum(s.part) });
-  });
-  const ordered = MOD_SLOT_ORDER.filter((k) => map.has(k));
-  const rest = [...map.keys()].filter((k) => !MOD_SLOT_ORDER.includes(k));
-  return [...ordered, ...rest].map((slot) => ({ slot, mods: map.get(slot) }));
-}
-
-/* 장착 체크는 이 브라우저에만 저장한다. */
-function useEquipChecks(buildId) {
-  const key = `wl-build-equip-${buildId}`;
-  const [checked, setChecked] = useState(() => new Set());
-
-  useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(key);
-      setChecked(new Set(raw ? JSON.parse(raw) : []));
-    } catch {
-      setChecked(new Set());
-    }
-  }, [key]);
-
-  const save = (next) => {
-    setChecked(next);
-    try { window.localStorage.setItem(key, JSON.stringify([...next])); } catch { /* 저장 불가 환경은 무시 */ }
-  };
-  const toggle = (id) => {
-    const next = new Set(checked);
-    if (next.has(id)) next.delete(id); else next.add(id);
-    save(next);
-  };
-  const reset = () => save(new Set());
-
-  return { checked, toggle, reset };
+/* 패치 기준 안내 문구. 최신 기준이면 null. */
+function patchNotice(state) {
+  if (state.kind === 'outdated') {
+    return `${state.patch} 패치 기준으로 작성된 빌드입니다. 지금은 ${state.current}라서 달라진 부분이 있을 수 있습니다.`;
+  }
+  if (state.kind === 'old') {
+    return `작성한 지 ${state.months}개월이 넘은 빌드입니다. 그사이 패치로 달라진 부분이 있을 수 있습니다.`;
+  }
+  return null;
 }
 
 function ModRow({ mod, done, onToggle }) {
@@ -91,9 +52,11 @@ function ModRow({ mod, done, onToggle }) {
   );
 }
 
-export default function BuildDetail({ build, onBack, canEdit, onEdit, onDelete, resolveNick }) {
+export default function BuildDetail({ build, onBack, canEdit, onEdit, onDelete, resolveNick, currentPatch }) {
   const [shareCopied, setShareCopied] = useState(false);
-  const { checked, toggle, reset } = useEquipChecks(build.id);
+  const { checked, toggle, reset, synced } = useEquipChecks(build.id);
+  const patch = patchState(build, currentPatch);
+  const notice = patchNotice(patch);
 
   const modGroups = useMemo(() => groupMods(build.suffixes), [build.suffixes]);
   const allMods = useMemo(() => modGroups.flatMap((g) => g.mods), [modGroups]);
@@ -110,7 +73,7 @@ export default function BuildDetail({ build, onBack, canEdit, onEdit, onDelete, 
   const gradeKey = GRADE_KEY[build.grade] || 'none';
 
   const copyShareLink = () => {
-    const url = `${window.location.origin}?page=builds&id=${build.id}`;
+    const url = `${window.location.origin}/builds/${build.id}`;
     navigator.clipboard?.writeText(url).then(() => {
       setShareCopied(true);
       setTimeout(() => setShareCopied(false), 2000);
@@ -147,9 +110,12 @@ export default function BuildDetail({ build, onBack, canEdit, onEdit, onDelete, 
           <p className="lo-head-by">
             {resolveNick(build.discordId, build.author)}
             {build.date && <span className="lo-head-date">{build.date}</span>}
+            {patch.patch && <span className="lo-head-date">{patch.patch} 기준</span>}
           </p>
         </div>
       </header>
+
+      {notice && <p className="lo-notice" role="note">{notice}</p>}
 
       <div className="lo-body">
         <div className="lo-col">
@@ -315,7 +281,12 @@ export default function BuildDetail({ build, onBack, canEdit, onEdit, onDelete, 
                   </div>
                 ))}
               </div>
-              <p className="lo-hint">게임에서 모듈을 끼울 때마다 마름모를 눌러 체크하세요. 체크는 이 브라우저에 저장됩니다.</p>
+              <p className="lo-hint">
+                게임에서 모듈을 끼울 때마다 마름모를 눌러 체크하세요.{' '}
+                {synced
+                  ? '체크는 계정에 저장되어 다른 기기에서도 이어집니다.'
+                  : '체크는 이 브라우저에 저장됩니다. 서버 멤버로 로그인하면 계정에 저장됩니다.'}
+              </p>
             </>
           ) : (
             <p className="lo-empty-note">이 빌드에는 부위별 모듈이 등록되지 않았습니다.</p>

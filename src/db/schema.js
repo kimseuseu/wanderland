@@ -23,6 +23,7 @@ export const builds = pgTable('builds', {
   tags: jsonb('tags'),
   likes: integer('likes').default(0),
   date: text('date'),
+  patch: text('patch'), // 작성 기준 게임 버전 (예: '3.2.2')
   createdAt: timestamp('created_at').defaultNow(),
 });
 
@@ -65,6 +66,7 @@ export const mapPins = pgTable('map_pins', {
   visibility: text('visibility').default('public'), // 'public' | 'private'
 });
 
+/* 거래소는 사이트에서 내렸다. 기존 글이 지워지지 않도록 테이블 정의만 남겨 둔다. */
 export const trades = pgTable('trades', {
   id: serial('id').primaryKey(),
   type: text('type').notNull(), // 'sell' | 'buy' | 'share'
@@ -151,5 +153,39 @@ export const botChannels = pgTable('bot_channels', {
   guildId: text('guild_id').notNull(),
   channelId: text('channel_id').notNull(),
   feature: text('feature').notNull().default('blacklist'),
+  createdAt: timestamp('created_at').defaultNow(),
+});
+
+/* 빌드별 모듈 장착 체크 (계정 저장). (discord_id, build_id)에 유니크 인덱스가 있다. */
+export const buildEquips = pgTable('build_equips', {
+  id: serial('id').primaryKey(),
+  discordId: text('discord_id').notNull(),
+  buildId: integer('build_id').notNull(),
+  checked: jsonb('checked').notNull().default([]), // string[] (모듈 식별자)
+  updatedAt: timestamp('updated_at').defaultNow(),
+});
+
+/* 파티 모집 */
+export const parties = pgTable('parties', {
+  id: serial('id').primaryKey(),
+  title: text('title').notNull(),
+  activity: text('activity').notNull(), // 'silo' | 'boss' | 'cargo' | 'etc'
+  scenario: text('scenario'),
+  server: text('server'),
+  startsAt: timestamp('starts_at', { withTimezone: true }), // null이면 시간 협의
+  capacity: integer('capacity').notNull().default(4), // 모집자 포함 인원
+  description: text('description'),
+  status: text('status').notNull().default('open'), // 'open' | 'closed'
+  author: text('author').notNull(),
+  discordId: text('discord_id'),
+  createdAt: timestamp('created_at').defaultNow(),
+});
+
+/* 파티 참가자 (모집자 제외). (party_id, discord_id)에 유니크 인덱스가 있다. */
+export const partyMembers = pgTable('party_members', {
+  id: serial('id').primaryKey(),
+  partyId: integer('party_id').notNull(),
+  discordId: text('discord_id').notNull(),
+  name: text('name').notNull(),
   createdAt: timestamp('created_at').defaultNow(),
 });

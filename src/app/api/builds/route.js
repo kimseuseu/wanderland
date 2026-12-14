@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { BUILDS } from '@/data';
+import { mapBuild } from '@/lib/builds';
+import { cleanPatch } from '@/lib/patch';
 
 async function getFromDB() {
   if (!process.env.DATABASE_URL) return null;
@@ -8,17 +10,11 @@ async function getFromDB() {
     const { builds } = await import('@/db/schema');
     const { desc } = await import('drizzle-orm');
     const rows = await db.select().from(builds).orderBy(desc(builds.id));
-    return rows.map((r) => ({
-      id: r.id, name: r.name, author: r.author, discordId: r.discordId, image: r.image,
-      mainWeapon: r.mainWeapon, subWeapon: r.subWeapon, grade: r.grade,
-      tuning: r.tuning || [], modules: r.modules || [],
-      infections: r.infections || [], doping: r.doping || [],
-      armorSet: r.armorSet, armorOptions: r.armorOptions || [],
-      suffixes: r.suffixes || [], leather: r.leather || [],
-      notes: r.notes, category: r.category, weaponType: r.weaponType,
-      tags: r.tags || [], likes: r.likes || 0, date: r.date,
-    }));
-  } catch { return null; }
+    return rows.map(mapBuild);
+  } catch (error) {
+    console.error('GET /api/builds error:', error);
+    return null;
+  }
 }
 
 export async function GET() {
@@ -60,6 +56,7 @@ export async function POST(req) {
       tags: body.tags || [],
       likes: 0,
       date: new Date().toISOString().split('T')[0],
+      patch: cleanPatch(body.patch),
       discordId: session.discordId || null,
     }).returning();
     return NextResponse.json(result[0], { status: 201 });

@@ -1,20 +1,27 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useSession } from 'next-auth/react';
 import { Icons } from './Icons';
 import { useApi } from '@/hooks/useApi';
 import { useNicknames } from '@/hooks/useNicknames';
+import { usePatch } from '@/hooks/usePatch';
+import { useAllEquips } from '@/hooks/useEquip';
+import { affixIcon } from '@/data/modIcons';
+import { buildAffixes, buildModIds, buildSearchText } from '@/lib/buildMods';
+import { patchState } from '@/lib/patch';
 import BuildCreateForm from './BuildCreateForm';
 import BuildDetail from './BuildDetail';
 
 const categories = ['전체', '총기', '원소', '하이브리드'];
 const weaponTypes = ['전체', '권총', '산탄총', '기관단총', '돌격소총', '저격소총', '경기관총', '석궁'];
 const GRADE_KEY = { 전설: 'legend', 영웅: 'epic', 희귀: 'rare' };
+const SITE_TITLE = 'WANDERLAND — 프로젝트 낙원';
 
 /* ── 빌드 카드 ── */
-function BuildCard({ build, index, onOpen, liked, onLike, resolveNick }) {
+function BuildCard({ build, index, onOpen, liked, onLike, resolveNick, patch, progress }) {
   const gradeKey = GRADE_KEY[build.grade] || 'none';
+  const stale = patch.kind === 'outdated' ? '이전 패치' : patch.kind === 'old' ? '오래된 빌드' : null;
   return (
     <article
       className={`lo-card lo-grade--${gradeKey} lo-enter`}
@@ -46,6 +53,17 @@ function BuildCard({ build, index, onOpen, liked, onLike, resolveNick }) {
           {build.weaponType && <span className="lo-tag">{build.weaponType}</span>}
           {build.tags?.map((t) => <span key={t} className="lo-tag">{t}</span>)}
         </div>
+        {(progress.done > 0 || patch.patch || stale) && (
+          <p className="lo-card-meta">
+            {progress.done > 0 && (
+              <span className="lo-card-equip">
+                {progress.done >= progress.total ? '장착 완료' : `장착 ${progress.done}/${progress.total}`}
+              </span>
+            )}
+            {patch.patch && <span>{patch.patch} 기준</span>}
+            {stale && <span className="lo-stale">{stale}</span>}
+          </p>
+        )}
         <div className="lo-card-foot">
           <span className="lo-card-by">{resolveNick(build.discordId, build.author)}{build.date ? ` ${build.date}` : ''}</span>
           <button
@@ -66,11 +84,12 @@ function BuildCard({ build, index, onOpen, liked, onLike, resolveNick }) {
 /* ═══════════════════════════════════════════
    빌드 목록 페이지
    ═══════════════════════════════════════════ */
-/* 주소(?page=builds&id=3)와 브라우저 기록에서 지금 보여줄 화면을 읽는다. */
+/* 주소(/builds/3, 예전 꼴은 ?page=builds&id=3)와 브라우저 기록에서 지금 보여줄 화면을 읽는다. */
 function readView() {
   const params = new URLSearchParams(window.location.search);
   const state = window.history.state || {};
-  const id = Number(params.get('id')) || null;
+  const pathId = (window.location.pathname.match(/^\/builds\/(\d+)/) || [])[1];
+  const id = Number(pathId || params.get('id')) || null;
   if (state.view === 'create') return { mode: 'create', id: null };
   if (state.view === 'edit' && id) return { mode: 'edit', id };
   return id ? { mode: 'detail', id } : { mode: 'list', id: null };
@@ -85,7 +104,12 @@ export default function BuildsPage() {
   const [catFilter, setCatFilter] = useState('전체');
   const [weaponFilter, setWeaponFilter] = useState('전체');
   const [likedIds, setLikedIds] = useState(new Set());
+  const [scope, setScope] = useState('all');
+  const [affixSel, setAffixSel] = useState(() => new Set());
+  const [affixOpen, setAffixOpen] = useState(false);
   const listScroll = useRef(0);
+  const currentPatch = usePatch();
+  const equips = useAllEquips();
 
   // 화면 전환을 브라우저 기록과 맞춘다: 뒤로가기/앞으로가기, 상단 메뉴 이동, 공유 링크 진입
   useEffect(() => {
@@ -97,7 +121,12 @@ export default function BuildsPage() {
         requestAnimationFrame(() => window.scrollTo(0, y));
       }
     };
-    setView(readView());
+    // 예전 공유 주소나 주소에 남은 질의를 새 주소(/builds/3)로 정리한다
+    const first = readView();
+    if (first.id && window.location.search) {
+      window.history.replaceState(window.history.state, '', `/builds/${first.id}`);
+    }
+    setView(first);
     window.addEventListener('popstate', sync);
     window.addEventListener('wl:navigate', sync);
     return () => {
@@ -113,8 +142,8 @@ export default function BuildsPage() {
     setView(next);
     window.scrollTo(0, 0);
   };
-  const openDetail = (id) => pushView({ mode: 'detail', id }, `/?page=builds&id=${id}`);
-  const openEdit = (id) => pushView({ mode: 'edit', id }, `/?page=builds&id=${id}`, { view: 'edit' });
+  const openDetail = (id) => pushView({ mode: 'detail', id }, `/builds/${id}`);
+  const openEdit = (id) => pushView({ mode: 'edit', id }, `/builds/${id}`, { view: 'edit' });
   const openCreate = () => pushView({ mode: 'create', id: null }, '/?page=builds', { view: 'create' });
 
   /* 한 단계 뒤로. 사이트 안에서 연 화면이면 기록을 되돌리고, 링크로 바로 들어온 화면이면 목록으로 바꾼다. */
@@ -153,15 +182,45 @@ export default function BuildsPage() {
     } catch (e) { console.warn('[builds] like failed:', e); }
   };
 
-  const checkOwner = (build) => {
+  const isMine = (build) => {
     if (!session || !build) return false;
-    if (session.isAdmin) return true;
     if (build.discordId && session.discordId) return build.discordId === session.discordId;
     if (!build.discordId && session.user?.name) return build.author === session.user.name;
     return false;
   };
+  const checkOwner = (build) => !!session?.isAdmin || isMine(build);
+
+  /* 빌드별로 미리 계산해 두는 값: 검색 글자, 접미사, 모듈 식별자 */
+  const index = useMemo(() => new Map((builds || []).map((b) => [b.id, {
+    text: buildSearchText(b),
+    affixes: buildAffixes(b),
+    modIds: buildModIds(b),
+  }])), [builds]);
+
+  /* 접미사별 빌드 수 (많이 쓰인 순) */
+  const affixStats = useMemo(() => {
+    const counts = new Map();
+    index.forEach(({ affixes }) => affixes.forEach((a) => counts.set(a, (counts.get(a) || 0) + 1)));
+    return [...counts.entries()]
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'ko'));
+  }, [index]);
+
+  const progressOf = (build) => {
+    const modIds = index.get(build.id)?.modIds || [];
+    const saved = equips.get(build.id);
+    if (!saved?.length || !modIds.length) return { done: 0, total: modIds.length };
+    return { done: modIds.filter((id) => saved.includes(id)).length, total: modIds.length };
+  };
 
   const sel = view.id != null ? builds?.find((x) => x.id === view.id) : null;
+
+  // 탭 제목을 지금 화면에 맞춘다 (공유 주소로 들어왔다가 목록으로 나가도 빌드 이름이 남지 않게)
+  const detailName = view.mode === 'detail' ? sel?.name : null;
+  useEffect(() => {
+    document.title = detailName ? `${detailName} | WANDERLAND 빌드` : SITE_TITLE;
+    return () => { document.title = SITE_TITLE; };
+  }, [detailName]);
 
   /* 상세 페이지 */
   if (view.mode === 'detail' && sel) {
@@ -173,6 +232,7 @@ export default function BuildsPage() {
         canEdit={checkOwner(sel)}
         onEdit={() => openEdit(sel.id)}
         resolveNick={resolveNick}
+        currentPatch={currentPatch}
         onDelete={async () => {
           try {
             await fetch(`/api/builds/${sel.id}`, { method: 'DELETE' });
@@ -193,13 +253,14 @@ export default function BuildsPage() {
         onCreated={() => { mutate(); goBack(); }}
         initialData={sel}
         editId={sel.id}
+        currentPatch={currentPatch}
       />
     );
   }
 
   /* 작성 폼 */
   if (view.mode === 'create' && session?.isMember) {
-    return <BuildCreateForm key="create" onBack={goBack} onCreated={() => { mutate(); goBack(); }} />;
+    return <BuildCreateForm key="create" onBack={goBack} onCreated={() => { mutate(); goBack(); }} currentPatch={currentPatch} />;
   }
 
   /* 로딩 */
@@ -216,16 +277,47 @@ export default function BuildsPage() {
     );
   }
 
+  /* 모아 보기: 로그인해야 쓸 수 있는 항목은 멤버에게만 보인다 */
+  const scopes = [
+    { key: 'all', label: '전체' },
+    ...(session?.isMember ? [{ key: 'mine', label: '내 빌드' }, { key: 'liked', label: '좋아요' }] : []),
+    { key: 'equip', label: '맞추는 중' },
+  ];
+  const activeScope = scopes.some((x) => x.key === scope) ? scope : 'all';
+
   /* 목록 필터링 */
+  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
   const filtered = builds.filter((b) => {
-    const s = search.toLowerCase();
-    const ms = !s || b.name?.toLowerCase().includes(s) || b.author?.toLowerCase().includes(s) || b.mainWeapon?.toLowerCase().includes(s) || (b.tags && b.tags.some((t) => t.toLowerCase().includes(s)));
-    const mc = catFilter === '전체' || b.category === catFilter;
-    const mw = weaponFilter === '전체' || b.weaponType === weaponFilter;
-    return ms && mc && mw;
+    const info = index.get(b.id);
+    if (activeScope === 'mine' && !isMine(b)) return false;
+    if (activeScope === 'liked' && !likedIds.has(b.id)) return false;
+    if (activeScope === 'equip' && progressOf(b).done === 0) return false;
+    if (catFilter !== '전체' && b.category !== catFilter) return false;
+    if (weaponFilter !== '전체' && b.weaponType !== weaponFilter) return false;
+    if (affixSel.size && ![...affixSel].every((a) => info.affixes.includes(a))) return false;
+    return words.every((w) => info.text.includes(w));
   });
-  const isFiltered = search || catFilter !== '전체' || weaponFilter !== '전체';
-  const clearFilters = () => { setSearch(''); setCatFilter('전체'); setWeaponFilter('전체'); };
+  const isFiltered = search || catFilter !== '전체' || weaponFilter !== '전체' || affixSel.size > 0;
+  const clearFilters = () => { setSearch(''); setCatFilter('전체'); setWeaponFilter('전체'); setAffixSel(new Set()); };
+  const toggleAffix = (name) => setAffixSel((prev) => {
+    const next = new Set(prev);
+    if (next.has(name)) next.delete(name); else next.add(name);
+    return next;
+  });
+  const showAffixes = affixOpen || affixSel.size > 0;
+
+  const emptyTitle = isFiltered
+    ? '조건에 맞는 빌드가 없습니다'
+    : {
+      all: '아직 공유된 빌드가 없습니다',
+      mine: '아직 작성한 빌드가 없습니다',
+      liked: '좋아요를 누른 빌드가 없습니다',
+      equip: '맞추는 중인 빌드가 없습니다',
+    }[activeScope];
+  const emptyHelp = !isFiltered && {
+    liked: '빌드 카드의 하트를 누르면 여기에 모입니다.',
+    equip: '빌드 상세에서 모듈 마름모를 눌러 체크하면 여기에 모입니다.',
+  }[activeScope];
 
   return (
     <div className="lo lo-list lo-enter">
@@ -234,11 +326,26 @@ export default function BuildsPage() {
           <h1 className="lo-list-title">빌드</h1>
           <p className="lo-list-sub">하이브원이 공유한 장비와 모듈 세팅입니다.</p>
         </div>
-        {session?.isMember && (
-          <button type="button" className="lo-btn lo-btn--primary" onClick={openCreate}>
-            <Icons.Plus /> 빌드 작성
-          </button>
-        )}
+        <div className="lo-list-actions">
+          <div className="lo-seg" role="group" aria-label="모아 보기">
+            {scopes.map((x) => (
+              <button
+                key={x.key}
+                type="button"
+                className={activeScope === x.key ? 'is-on' : ''}
+                aria-pressed={activeScope === x.key}
+                onClick={() => setScope(x.key)}
+              >
+                {x.label}
+              </button>
+            ))}
+          </div>
+          {session?.isMember && (
+            <button type="button" className="lo-btn lo-btn--primary" onClick={openCreate}>
+              <Icons.Plus /> 빌드 작성
+            </button>
+          )}
+        </div>
       </div>
 
       {/* ── 대분류 탭 + 검색 ── */}
@@ -262,7 +369,7 @@ export default function BuildsPage() {
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="무기, 작성자, 태그"
+            placeholder="무기, 모듈, 접미사, 작성자"
           />
         </label>
       </div>
@@ -280,8 +387,39 @@ export default function BuildsPage() {
             {w}
           </button>
         ))}
+        <button
+          type="button"
+          className={`lo-subtab lo-affix-toggle${showAffixes ? ' is-open' : ''}`}
+          aria-expanded={showAffixes}
+          aria-controls="lo-affix-panel"
+          onClick={() => setAffixOpen((v) => !v)}
+        >
+          접미사로 찾기{affixSel.size > 0 ? ` ${affixSel.size}` : ''}
+        </button>
         <span className="lo-count">{filtered.length}개</span>
       </div>
+
+      {showAffixes && (
+        <div id="lo-affix-panel" className="lo-affix-panel lo-enter" role="group" aria-label="접미사">
+          {affixStats.map(({ name, count }) => {
+            const on = affixSel.has(name);
+            const icon = affixIcon(name);
+            return (
+              <button
+                key={name}
+                type="button"
+                className={`lo-affix${on ? ' is-on' : ''}`}
+                aria-pressed={on}
+                onClick={() => toggleAffix(name)}
+              >
+                {icon && <img src={icon} alt="" width="18" height="18" loading="lazy" decoding="async" />}
+                <span>{name}</span>
+                <span className="lo-affix-n">{count}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {filtered.length > 0 ? (
         <div className="lo-grid">
@@ -293,13 +431,16 @@ export default function BuildsPage() {
               liked={likedIds.has(b.id)}
               onLike={handleLike}
               resolveNick={resolveNick}
+              patch={patchState(b, currentPatch)}
+              progress={progressOf(b)}
               onOpen={() => openDetail(b.id)}
             />
           ))}
         </div>
       ) : (
         <div className="lo-empty">
-          <p className="lo-empty-title">조건에 맞는 빌드가 없습니다</p>
+          <p className="lo-empty-title">{emptyTitle}</p>
+          {emptyHelp && <p className="lo-empty-help">{emptyHelp}</p>}
           {isFiltered && (
             <button type="button" className="lo-btn" onClick={clearFilters}>필터 지우기</button>
           )}

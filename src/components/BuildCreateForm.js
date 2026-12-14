@@ -99,7 +99,7 @@ function ListField({ label, items, onUpdate, onAdd, onRemove, placeholder }) {
 /* ═══════════════════════════════════════════
    빌드 작성 폼
    ═══════════════════════════════════════════ */
-export default function BuildCreateForm({ onBack, onCreated, initialData, editId }) {
+export default function BuildCreateForm({ onBack, onCreated, initialData, editId, currentPatch }) {
   const { data: session } = useSession();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
@@ -132,6 +132,7 @@ export default function BuildCreateForm({ onBack, onCreated, initialData, editId
           : LEATHER_PARTS.map((p) => ({ part: p, name: '' })),
         tags: initialData.tags || [],
         notes: initialData.notes || '',
+        patch: initialData.patch || '',
       };
     }
     return {
@@ -141,7 +142,7 @@ export default function BuildCreateForm({ onBack, onCreated, initialData, editId
       armorSet: '', armorOptions: [''],
       suffixes: SUFFIX_PARTS.map((d) => ({ part: d.part, suffix: '', keyword: '', type: d.type })),
       leather: LEATHER_PARTS.map((p) => ({ part: p, name: '' })),
-      tags: [], notes: '',
+      tags: [], notes: '', patch: '',
     };
   });
 
@@ -245,6 +246,8 @@ export default function BuildCreateForm({ onBack, onCreated, initialData, editId
         armorOptions: form.armorOptions.filter((v) => v.trim()),
         suffixes: form.suffixes.filter((s) => s.part.trim() || s.suffix.trim()),
         leather: form.leather.filter((l) => l.part.trim() || l.name.trim()),
+        // 새 빌드는 비워 두면 지금 버전으로 남긴다. 수정할 때는 적힌 값 그대로 둔다.
+        patch: form.patch.trim() || (editId ? '' : currentPatch || ''),
       };
 
       const url = editId ? `/api/builds/${editId}` : '/api/builds';
@@ -298,6 +301,31 @@ export default function BuildCreateForm({ onBack, onCreated, initialData, editId
             <OptionGroup label="대분류" options={categories} value={form.category} onChange={(c) => set('category', c)} />
             <OptionGroup label="무기 종류" options={weaponTypes} value={form.weaponType} onChange={(w) => set('weaponType', w)} />
             <OptionGroup label="태그" options={tagOptions} value={form.tags} onChange={toggleTag} />
+            <Field label="기준 패치" htmlFor="bf-patch">
+              <div className="lo-patch-row">
+                <input
+                  id="bf-patch"
+                  className="lo-input"
+                  inputMode="decimal"
+                  value={form.patch}
+                  onChange={(e) => set('patch', e.target.value)}
+                  placeholder={currentPatch || '예: 3.2.2'}
+                  aria-describedby="bf-patch-help"
+                />
+                {currentPatch && form.patch.trim() !== currentPatch && (editId || form.patch.trim()) && (
+                  <button type="button" className="lo-btn" onClick={() => set('patch', currentPatch)}>
+                    {currentPatch}로 바꾸기
+                  </button>
+                )}
+              </div>
+              <p id="bf-patch-help" className="lo-field-help">
+                {editId
+                  ? '이 빌드가 어느 게임 버전 기준인지 적습니다. 내용을 지금 버전에 맞게 고쳤다면 함께 바꿔 주세요.'
+                  : currentPatch
+                    ? `비워 두면 지금 버전(${currentPatch})으로 저장됩니다.`
+                    : '이 빌드가 어느 게임 버전 기준인지 적습니다.'}
+              </p>
+            </Field>
           </div>
 
           <div className="lo-field">

@@ -109,6 +109,55 @@ async function migrate() {
     console.log('[migrate] guides scenario:', err.message);
   }
 
+  try {
+    await sql`ALTER TABLE builds ADD COLUMN IF NOT EXISTS patch text`;
+    console.log('[migrate] Added builds patch column');
+  } catch (err) {
+    console.log('[migrate] builds patch:', err.message);
+  }
+
+  try {
+    await sql`CREATE TABLE IF NOT EXISTS build_equips (
+      id SERIAL PRIMARY KEY,
+      discord_id TEXT NOT NULL,
+      build_id INTEGER NOT NULL,
+      checked JSONB NOT NULL DEFAULT '[]'::jsonb,
+      updated_at TIMESTAMP DEFAULT NOW()
+    )`;
+    await sql`CREATE UNIQUE INDEX IF NOT EXISTS build_equips_user_build ON build_equips (discord_id, build_id)`;
+    console.log('[migrate] Created build_equips table');
+  } catch (err) {
+    console.log('[migrate] build_equips:', err.message);
+  }
+
+  try {
+    await sql`CREATE TABLE IF NOT EXISTS parties (
+      id SERIAL PRIMARY KEY,
+      title TEXT NOT NULL,
+      activity TEXT NOT NULL,
+      scenario TEXT,
+      server TEXT,
+      starts_at TIMESTAMPTZ,
+      capacity INTEGER NOT NULL DEFAULT 4,
+      description TEXT,
+      status TEXT NOT NULL DEFAULT 'open',
+      author TEXT NOT NULL,
+      discord_id TEXT,
+      created_at TIMESTAMP DEFAULT NOW()
+    )`;
+    await sql`CREATE TABLE IF NOT EXISTS party_members (
+      id SERIAL PRIMARY KEY,
+      party_id INTEGER NOT NULL,
+      discord_id TEXT NOT NULL,
+      name TEXT NOT NULL,
+      created_at TIMESTAMP DEFAULT NOW()
+    )`;
+    await sql`CREATE UNIQUE INDEX IF NOT EXISTS party_members_party_user ON party_members (party_id, discord_id)`;
+    console.log('[migrate] Created parties tables');
+  } catch (err) {
+    console.log('[migrate] parties:', err.message);
+  }
+
   console.log('[migrate] Done');
 }
 

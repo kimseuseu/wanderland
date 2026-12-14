@@ -10,6 +10,8 @@ const GOOGLE_SITE_VERIFICATION = '';
 const NAVER_SITE_VERIFICATION = '';
 
 export const metadata = {
+  metadataBase: new URL('https://wanderland.co.kr'),
+  openGraph: { siteName: 'WANDERLAND', type: 'website' },
   verification: {
     ...(GOOGLE_SITE_VERIFICATION ? { google: GOOGLE_SITE_VERIFICATION } : {}),
     ...(NAVER_SITE_VERIFICATION

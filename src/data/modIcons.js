@@ -43,3 +43,26 @@ export function suffixIcon(text) {
     .replace(/^(섬광|신판|클래식)\s+/, '');
   return BY_KEY[squash(first)] || null;
 }
+
+/* 접미사 이름 목록 (긴 이름부터). "달의 징조 어빌리티"가 "달의 징조"보다 먼저 잡히게 한다. */
+const NAMES_LONG_FIRST = Object.keys(FILES)
+  .filter((name) => name !== '일반')
+  .sort((a, b) => squash(b).length - squash(a).length);
+
+/* 자유 입력된 문자열에서 알려진 접미사를 모두 찾는다.
+   "격렬 / 헌터 마크", "달의 수호 (없으면 달의 징조)" 같은 표기에서 각각을 꺼낸다. */
+export function findAffixes(text) {
+  if (!text) return [];
+  let rest = squash(String(text));
+  const found = [];
+  NAMES_LONG_FIRST.forEach((name) => {
+    const key = squash(name);
+    if (rest.includes(key)) {
+      found.push(name);
+      rest = rest.split(key).join('|');
+    }
+  });
+  return found;
+}
+
+export const affixIcon = (name) => BY_KEY[squash(name)] || null;
