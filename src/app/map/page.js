@@ -415,7 +415,7 @@ function MapContent() {
     <div style={{ height: '100%', position: 'relative' }}>
       {/* Full-size Map — pass filtered pins for clustering */}
       <LeafletMap
-        ref={mapRef}
+        apiRef={mapRef}
         pins={filteredPins}
         selectedPin={sel}
         onMapClick={handleMapClick}

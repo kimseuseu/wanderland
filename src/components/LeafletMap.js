@@ -6,26 +6,37 @@ import 'leaflet/dist/leaflet.css';
 import 'leaflet.markercluster/dist/MarkerCluster.css';
 import 'leaflet.markercluster';
 
-const TILE_URL = 'https://cdn.th.gl/once-human/map-tiles/default/{z}/{y}/{x}.webp';
-const TILE_SIZE = 512;
+// ── 지도 이미지: MapGenie 날코트 지도 타일 (운영자에게 내려받아 쓰는 것을 허락받음) ──
+// scripts/fetch-map-tiles.mjs로 받아 public/map-tiles/{Z}/{y}/{x}.jpg 에 둔다. 256px, Z 0~6.
+// 지도 이미지 전체(Z=0에서 1024px)의 왼쪽 위가 타일 (0, 0)이고, 게임 좌표 ±TILE_LIMIT 안쪽만 받아 둔다.
+const TILE_URL = '/map-tiles/{z}/{y}/{x}.jpg';
+const TILE_SIZE = 256;
+const TILE_LIMIT = 8700;
 const MIN_ZOOM = 0;
-const MAX_NATIVE_ZOOM = 4;
+const MAX_NATIVE_ZOOM = 6;
 const MAX_ZOOM = 6;
+const GRID_STEP = 1024; // 좌표 격자 간격 (게임 좌표)
 
 // ── Game coordinate constants (Once Human: 16km x 16km, 1 unit ≈ 1m) ──
 const GAME_MIN_X = -8192;
 const GAME_MAX_X = 8192;
 const GAME_MIN_Y = -8192;
 const GAME_MAX_Y = 8192;
-const GAME_WIDTH = GAME_MAX_X - GAME_MIN_X;   // 16384
-const GAME_HEIGHT = GAME_MAX_Y - GAME_MIN_Y;  // 16384
+
+// 지도 이미지가 덮는 게임 좌표 범위. 위키에 게임 좌표가 적힌 정착지, 모노리스, 사일로 27곳을
+// MapGenie의 같은 지점과 맞춰 구한 값이다 (평균 오차 8, 최대 30).
+const IMG_MIN_X = -12999.6;
+const IMG_SPAN_X = 25924.7;
+const IMG_MAX_Y = 12834.9;
+const IMG_SPAN_Y = 25801.4;
+const IMG_PX = TILE_SIZE * 4; // Z=0에서 지도 이미지 한 변의 픽셀 수
 
 const GameCRS = L.Util.extend({}, L.CRS.Simple, {
   transformation: new L.Transformation(
-    TILE_SIZE / GAME_WIDTH,
-    -GAME_MIN_X * TILE_SIZE / GAME_WIDTH,
-    -TILE_SIZE / GAME_HEIGHT,
-    GAME_MAX_Y * TILE_SIZE / GAME_HEIGHT
+    IMG_PX / IMG_SPAN_X,
+    -IMG_MIN_X * IMG_PX / IMG_SPAN_X,
+    -IMG_PX / IMG_SPAN_Y,
+    IMG_MAX_Y * IMG_PX / IMG_SPAN_Y
   ),
 });
 
@@ -220,7 +231,7 @@ function createPoiIcon(category, group) {
 }
 
 const LeafletMap = forwardRef(function LeafletMap(
-  { pins, selectedPin, onMapClick, onPinClick, routes = [], drawingMode, drawingColor = '#ffaa44', onRoutePoint, measureMode, measurePoints = [], cluster, pois = [], onPoiClick },
+  { apiRef, pins, selectedPin, onMapClick, onPinClick, routes = [], drawingMode, drawingColor = '#ffaa44', onRoutePoint, measureMode, measurePoints = [], cluster, pois = [], onPoiClick },
   ref
 ) {
   const containerRef = useRef(null);
@@ -248,8 +259,9 @@ const LeafletMap = forwardRef(function LeafletMap(
   drawingModeRef.current = drawingMode;
   measureModeRef.current = measureMode;
 
-  // Expose map methods to parent
-  useImperativeHandle(ref, () => ({
+  // Expose map methods to parent.
+  // next/dynamic은 ref를 넘겨주지 않아서, 부모는 apiRef로 받는다.
+  useImperativeHandle(apiRef || ref, () => ({
     getMap: () => mapRef.current,
     clearDrawing: () => {
       if (drawingLayerRef.current) {
@@ -277,18 +289,65 @@ const LeafletMap = forwardRef(function LeafletMap(
 
     L.control.zoom({ position: 'topright' }).addTo(map);
 
-    L.tileLayer(TILE_URL, {
+    const bounds = L.latLngBounds(
+      L.latLng(GAME_MIN_Y, GAME_MIN_X),
+      L.latLng(GAME_MAX_Y, GAME_MAX_X),
+    );
+
+    // 좌표 격자. 지도 이미지가 없어도 핀과 경로의 위치를 읽을 수 있게 한다.
+    const grid = L.layerGroup();
+    const gridLine = { color: '#ffffff', weight: 1, opacity: 0.1, interactive: false };
+    const axisLine = { color: '#ffffff', weight: 1, opacity: 0.22, interactive: false };
+    for (let v = GAME_MIN_X; v <= GAME_MAX_X; v += GRID_STEP) {
+      const style = v === 0 ? axisLine : gridLine;
+      L.polyline([[GAME_MIN_Y, v], [GAME_MAX_Y, v]], style).addTo(grid);
+      L.polyline([[v, GAME_MIN_X], [v, GAME_MAX_X]], style).addTo(grid);
+      if (v % (GRID_STEP * 2) === 0) {
+        const label = (text, latlng, cls) => L.marker(latlng, {
+          interactive: false, keyboard: false,
+          icon: L.divIcon({ className: `map-grid-label ${cls}`, html: `<span>${text}</span>`, iconSize: [0, 0] }),
+        }).addTo(grid);
+        // 가운데 축을 따라 좌표를 적는다. 원점은 한 번만.
+        label(String(v), [0, v], 'map-grid-label--x');
+        if (v !== 0) label(String(v), [v, 0], 'map-grid-label--y');
+      }
+    }
+    L.rectangle(bounds, { color: '#ffffff', weight: 1, opacity: 0.3, fill: false, interactive: false }).addTo(grid);
+    // 격자는 지도 이미지를 받지 못했을 때만 쓴다 (아래 tileerror 참고)
+
+    // 지도 이미지. 한 장도 받지 못하면 안내를 띄우고 격자만 보여 준다.
+    const notice = L.DomUtil.create('div', 'map-tile-notice');
+    notice.setAttribute('role', 'status');
+    notice.textContent = '지도 이미지를 불러올 수 없어 좌표 격자만 표시합니다.';
+    notice.hidden = true;
+    containerRef.current.appendChild(notice);
+
+    const credit = L.DomUtil.create('a', 'map-credit');
+    credit.href = 'https://mapgenie.io/once-human/maps/nalcott';
+    credit.target = '_blank';
+    credit.rel = 'noopener noreferrer';
+    credit.textContent = '지도 이미지 MapGenie';
+    containerRef.current.appendChild(credit);
+
+    let loaded = 0;
+    const tiles = L.tileLayer(TILE_URL, {
       tileSize: TILE_SIZE,
       minZoom: MIN_ZOOM,
       maxZoom: MAX_ZOOM,
       maxNativeZoom: MAX_NATIVE_ZOOM,
       noWrap: true,
-    }).addTo(map);
+      // 받아 둔 범위 밖의 타일은 요청하지 않는다
+      bounds: L.latLngBounds(L.latLng(-TILE_LIMIT, -TILE_LIMIT), L.latLng(TILE_LIMIT, TILE_LIMIT)),
+    });
+    tiles.on('tileload', () => {
+      loaded += 1;
+      if (loaded === 1) { notice.hidden = true; map.removeLayer(grid); }
+    });
+    tiles.on('tileerror', () => {
+      if (loaded === 0) { notice.hidden = false; if (!map.hasLayer(grid)) grid.addTo(map); }
+    });
+    tiles.addTo(map);
 
-    const bounds = L.latLngBounds(
-      L.latLng(GAME_MIN_Y, GAME_MIN_X),
-      L.latLng(GAME_MAX_Y, GAME_MAX_X),
-    );
     map.fitBounds(bounds);
     map.setMaxBounds(bounds.pad(0.1));
 
@@ -331,6 +390,9 @@ const LeafletMap = forwardRef(function LeafletMap(
 
     return () => {
       map.remove();
+      notice.remove();
+      credit.remove();
+      coordsDiv.remove();
       mapRef.current = null;
       markersRef.current = {};
       poiMarkersRef.current = {};
